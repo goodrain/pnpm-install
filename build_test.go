@@ -10,10 +10,11 @@ import (
 	"regexp"
 	"testing"
 
-	npminstall "github.com/goodrain/pnpm-install"
+	pnpminstall "github.com/goodrain/pnpm-install"
 	"github.com/goodrain/pnpm-install/fakes"
 	"github.com/paketo-buildpacks/packit/v2"
 	"github.com/paketo-buildpacks/packit/v2/chronos"
+	"github.com/paketo-buildpacks/packit/v2/pexec"
 	"github.com/paketo-buildpacks/packit/v2/sbom"
 	"github.com/paketo-buildpacks/packit/v2/scribe"
 
@@ -114,6 +115,9 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 
 		symlinkResolver = &fakes.SymlinkResolver{}
 
+		pnpmCommand := &fakes.Executable{}
+		pnpmCommand.ExecuteCall.Stub = func(execution pexec.Execution) error { _, err := fmt.Fprintln(execution.Stdout, "10.0.0"); return err }
+		npmCommand := &fakes.Executable{}
 		build = pnpminstall.Build(
 			entryResolver,
 			configurationManager,
@@ -125,6 +129,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			linker,
 			environment,
 			symlinkResolver,
+			pnpminstall.PNPMExecutables{Pnpm: pnpmCommand, Npm: npmCommand},
 		)
 	})
 
@@ -165,6 +170,8 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(buildLayer.Path).To(Equal(filepath.Join(layersDir, "build-modules")))
 			Expect(buildLayer.SharedEnv).To(Equal(packit.Environment{}))
 			Expect(buildLayer.BuildEnv).To(Equal(packit.Environment{
+				"npm_config_manage_package_manager_versions.override": "false",
+				"NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS.override": "false",
 				"PATH.append":       filepath.Join(layersDir, "build-modules", "node_modules", ".bin"),
 				"PATH.prepend":      filepath.Join(layersDir, "build-modules", "node_modules", ".bin_local"),
 				"PATH.delim":        ":",
@@ -294,7 +301,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(linker.LinkCall.Receives.Source).To(Equal(filepath.Join(workingDir, "node_modules")))
 			Expect(linker.LinkCall.Receives.Target).To(Equal(filepath.Join(layersDir, "build-modules", "node_modules")))
 
-			Expect(symlinkResolver.ResolveCall.Receives.LockfilePath).To(Equal(filepath.Join(workingDir, "package-lock.json")))
+			Expect(symlinkResolver.ResolveCall.Receives.LockfilePath).To(Equal(filepath.Join(workingDir, "pnpm-lock.yaml")))
 			Expect(symlinkResolver.ResolveCall.Receives.LayerPath).To(Equal(filepath.Join(layersDir, "build-modules")))
 		})
 	})
@@ -331,11 +338,13 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(launchLayer.SharedEnv).To(Equal(packit.Environment{}))
 			Expect(launchLayer.BuildEnv).To(Equal(packit.Environment{}))
 			Expect(launchLayer.LaunchEnv).To(Equal(packit.Environment{
-				"NPM_CONFIG_LOGLEVEL.default": "error",
-				"NODE_PROJECT_PATH.default":   workingDir,
-				"PATH.append":                 filepath.Join(layersDir, "launch-modules", "node_modules", ".bin"),
-				"PATH.prepend":                filepath.Join(layersDir, "launch-modules", "node_modules", ".bin_local"),
-				"PATH.delim":                  ":",
+				"npm_config_manage_package_manager_versions.override": "false",
+				"NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS.override": "false",
+				"NPM_CONFIG_LOGLEVEL.default":                         "error",
+				"NODE_PROJECT_PATH.default":                           workingDir,
+				"PATH.append":                                         filepath.Join(layersDir, "launch-modules", "node_modules", ".bin"),
+				"PATH.prepend":                                        filepath.Join(layersDir, "launch-modules", "node_modules", ".bin_local"),
+				"PATH.delim":                                          ":",
 			}))
 			Expect(launchLayer.ProcessLaunchEnv).To(Equal(map[string]packit.Environment{}))
 			Expect(launchLayer.Build).To(BeFalse())
@@ -453,7 +462,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 
 			Expect(buildManager.ResolveCall.Receives.WorkingDir).To(Equal(workingDir))
 
-			Expect(pruneProcess.RunCall.CallCount).To(Equal(0))
+			Expect(pruneProcess.RunCall.CallCount).To(Equal(1))
 
 			Expect(processLayerDir).To(Equal(filepath.Join(layersDir, "launch-modules")))
 			Expect(processCacheDir).To(Equal(filepath.Join(layersDir, pnpminstall.LayerNameCache)))
@@ -463,7 +472,7 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(linker.LinkCall.Receives.Source).To(Equal(filepath.Join(workingDir, "node_modules")))
 			Expect(linker.LinkCall.Receives.Target).To(Equal(filepath.Join(layersDir, "launch-modules", "node_modules")))
 
-			Expect(symlinkResolver.ResolveCall.Receives.LockfilePath).To(Equal(filepath.Join(workingDir, "package-lock.json")))
+			Expect(symlinkResolver.ResolveCall.Receives.LockfilePath).To(Equal(filepath.Join(workingDir, "pnpm-lock.yaml")))
 			Expect(symlinkResolver.ResolveCall.Receives.LayerPath).To(Equal(filepath.Join(layersDir, "launch-modules")))
 		})
 
@@ -535,6 +544,8 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(buildLayer.Path).To(Equal(filepath.Join(layersDir, "build-modules")))
 			Expect(buildLayer.SharedEnv).To(Equal(packit.Environment{}))
 			Expect(buildLayer.BuildEnv).To(Equal(packit.Environment{
+				"npm_config_manage_package_manager_versions.override": "false",
+				"NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS.override": "false",
 				"PATH.append":       filepath.Join(layersDir, "build-modules", "node_modules", ".bin"),
 				"PATH.prepend":      filepath.Join(layersDir, "build-modules", "node_modules", ".bin_local"),
 				"PATH.delim":        ":",
@@ -646,11 +657,13 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(launchLayer.SharedEnv).To(Equal(packit.Environment{}))
 			Expect(launchLayer.BuildEnv).To(Equal(packit.Environment{}))
 			Expect(launchLayer.LaunchEnv).To(Equal(packit.Environment{
-				"NPM_CONFIG_LOGLEVEL.default": "error",
-				"NODE_PROJECT_PATH.default":   workingDir,
-				"PATH.append":                 filepath.Join(layersDir, "launch-modules", "node_modules", ".bin"),
-				"PATH.prepend":                filepath.Join(layersDir, "launch-modules", "node_modules", ".bin_local"),
-				"PATH.delim":                  ":",
+				"npm_config_manage_package_manager_versions.override": "false",
+				"NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS.override": "false",
+				"NPM_CONFIG_LOGLEVEL.default":                         "error",
+				"NODE_PROJECT_PATH.default":                           workingDir,
+				"PATH.append":                                         filepath.Join(layersDir, "launch-modules", "node_modules", ".bin"),
+				"PATH.prepend":                                        filepath.Join(layersDir, "launch-modules", "node_modules", ".bin_local"),
+				"PATH.delim":                                          ":",
 			}))
 			Expect(launchLayer.ProcessLaunchEnv).To(Equal(map[string]packit.Environment{}))
 			Expect(launchLayer.Build).To(BeFalse())
@@ -773,13 +786,13 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(linker.LinkCall.Receives.Source).To(Equal(filepath.Join(workingDir, "node_modules")))
 			Expect(linker.LinkCall.Receives.Target).To(Equal(filepath.Join(buildLayer.Path, "node_modules")))
 
-			Expect(symlinkResolver.ResolveCall.Receives.LockfilePath).To(Equal(filepath.Join(workingDir, "package-lock.json")))
+			Expect(symlinkResolver.ResolveCall.Receives.LockfilePath).To(Equal(filepath.Join(workingDir, "pnpm-lock.yaml")))
 			Expect(symlinkResolver.ResolveCall.Receives.LayerPath).To(Equal(filepath.Join(buildLayer.Path)))
 			//Resolve should only be called once targeting the build-modules layer
 			Expect(symlinkResolver.ResolveCall.CallCount).To(Equal(1))
 
 			//Copy should be called in place of Resolve to copy workspace files to the launch-modules layer
-			Expect(symlinkResolver.CopyCall.Receives.LockfilePath).To(Equal(filepath.Join(workingDir, "package-lock.json")))
+			Expect(symlinkResolver.CopyCall.Receives.LockfilePath).To(Equal(filepath.Join(workingDir, "pnpm-lock.yaml")))
 			Expect(symlinkResolver.CopyCall.Receives.SourceLayerPath).To(Equal(filepath.Join(buildLayer.Path)))
 			Expect(symlinkResolver.CopyCall.Receives.TargetLayerPath).To(Equal(filepath.Join(launchLayer.Path)))
 		})
@@ -956,11 +969,11 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 	})
 
 	context("failure cases", func() {
-		context("when the npm-cache layer cannot be fetched", func() {
+		context("when the pnpm-store layer cannot be fetched", func() {
 			it.Before(func() {
-				_, err := os.Create(filepath.Join(layersDir, "npm-cache.toml"))
+				_, err := os.Create(filepath.Join(layersDir, "pnpm-store.toml"))
 				Expect(err).NotTo(HaveOccurred())
-				Expect(os.Chmod(filepath.Join(layersDir, "npm-cache.toml"), 0000)).To(Succeed())
+				Expect(os.Chmod(filepath.Join(layersDir, "pnpm-store.toml"), 0000)).To(Succeed())
 			})
 
 			it("returns an error", func() {

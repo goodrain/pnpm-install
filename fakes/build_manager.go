@@ -3,7 +3,7 @@ package fakes
 import (
 	"sync"
 
-	npminstall "github.com/goodrain/pnpm-install"
+	pnpminstall "github.com/goodrain/pnpm-install"
 )
 
 type BuildManager struct {

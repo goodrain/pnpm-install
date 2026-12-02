@@ -21,7 +21,7 @@ type RebuildBuildProcess struct {
 
 func NewRebuildBuildProcess(executable Executable, summer Summer, environment EnvironmentConfig, logger scribe.Logger) RebuildBuildProcess {
 	return RebuildBuildProcess{
-		executable:  executable,
+		executable:  controlledPNPMExecutable{executable: executable},
 		summer:      summer,
 		environment: environment,
 		logger:      logger,
@@ -29,7 +29,7 @@ func NewRebuildBuildProcess(executable Executable, summer Summer, environment En
 }
 
 func (r RebuildBuildProcess) ShouldRun(workingDir string, metadata map[string]interface{}, npmrcPath string) (bool, string, error) {
-	cachedNodeVersion, err := cacheExecutableResponse(
+	cachedPNPMVersion, err := cacheExecutableResponse(
 		r.executable,
 		[]string{"--version"},
 		workingDir,
@@ -39,12 +39,19 @@ func (r RebuildBuildProcess) ShouldRun(workingDir string, metadata map[string]in
 		return false, "", fmt.Errorf("failed to execute pnpm --version: %w", err)
 	}
 	defer func() {
-		if removeErr := os.Remove(cachedNodeVersion); removeErr != nil {
-			r.logger.Subprocess("Warning: failed to remove temporary file %s: %s", cachedNodeVersion, removeErr)
+		if removeErr := os.Remove(cachedPNPMVersion); removeErr != nil {
+			r.logger.Subprocess("Warning: failed to remove temporary file %s: %s", cachedPNPMVersion, removeErr)
 		}
 	}()
 
-	sum, err := r.summer.Sum(filepath.Join(workingDir, "node_modules"), cachedNodeVersion)
+	inputs, reusable, err := dependencyCacheInputs(r.environment, workingDir, npmrcPath, filepath.Join(workingDir, "node_modules"), cachedPNPMVersion)
+	if err != nil {
+		return false, "", err
+	}
+	if !reusable {
+		return true, "", nil
+	}
+	sum, err := r.summer.Sum(inputs...)
 	if err != nil {
 		return false, "", err
 	}
@@ -74,7 +81,7 @@ func (r RebuildBuildProcess) Run(modulesDir, cacheDir, workingDir, npmrcPath str
 		return fmt.Errorf("vendored node_modules have unmet dependencies: pnpm list failed: %w", err)
 	}
 
-	args := []string{"run", "preinstall", "--if-present"}
+	args := []string{"run", "--if-present", "preinstall"}
 	r.logger.Subprocess("Running 'pnpm %s'", strings.Join(args, " "))
 	err = r.executable.Execute(pexec.Execution{
 		Args:   args,
@@ -98,7 +105,10 @@ func (r RebuildBuildProcess) Run(modulesDir, cacheDir, workingDir, npmrcPath str
 	}
 
 	nodeHome, _ := r.environment.Lookup("NODE_HOME")
-	args = []string{"rebuild", fmt.Sprintf("--node-linker=%s", nodeHome)}
+	args = []string{"rebuild"}
+	if nodeHome != "" {
+		env = append(env, "npm_config_nodedir="+nodeHome)
+	}
 	r.logger.Subprocess("Running 'pnpm %s'", strings.Join(args, " "))
 	err = r.executable.Execute(pexec.Execution{
 		Args:   args,
@@ -111,7 +121,7 @@ func (r RebuildBuildProcess) Run(modulesDir, cacheDir, workingDir, npmrcPath str
 		return fmt.Errorf("pnpm rebuild failed: %s", err)
 	}
 
-	args = []string{"run", "postinstall", "--if-present"}
+	args = []string{"run", "--if-present", "postinstall"}
 	r.logger.Subprocess("Running 'pnpm %s'", strings.Join(args, " "))
 	err = r.executable.Execute(pexec.Execution{
 		Args:   args,

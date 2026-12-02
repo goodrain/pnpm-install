@@ -21,7 +21,7 @@ type CIBuildProcess struct {
 
 func NewCIBuildProcess(executable Executable, summer Summer, environment EnvironmentConfig, logger scribe.Logger) CIBuildProcess {
 	return CIBuildProcess{
-		executable:  executable,
+		executable:  controlledPNPMExecutable{executable: executable},
 		summer:      summer,
 		environment: environment,
 		logger:      logger,
@@ -29,7 +29,7 @@ func NewCIBuildProcess(executable Executable, summer Summer, environment Environ
 }
 
 func (r CIBuildProcess) ShouldRun(workingDir string, metadata map[string]interface{}, npmrcConfig string) (bool, string, error) {
-	cachedNodeVersion, err := cacheExecutableResponse(
+	cachedPNPMVersion, err := cacheExecutableResponse(
 		r.executable,
 		[]string{"--version"},
 		workingDir,
@@ -39,15 +39,20 @@ func (r CIBuildProcess) ShouldRun(workingDir string, metadata map[string]interfa
 		return false, "", fmt.Errorf("failed to execute pnpm --version: %w", err)
 	}
 	defer func() {
-		if removeErr := os.Remove(cachedNodeVersion); removeErr != nil {
-			r.logger.Subprocess("Warning: failed to remove temporary file %s: %s", cachedNodeVersion, removeErr)
+		if removeErr := os.Remove(cachedPNPMVersion); removeErr != nil {
+			r.logger.Subprocess("Warning: failed to remove temporary file %s: %s", cachedPNPMVersion, removeErr)
 		}
 	}()
 
-	sum, err := r.summer.Sum(
-		filepath.Join(workingDir, "package.json"),
-		filepath.Join(workingDir, PnpmLockfile),
-		cachedNodeVersion)
+	inputs, reusable, err := dependencyCacheInputs(r.environment, workingDir, npmrcConfig,
+		filepath.Join(workingDir, "package.json"), filepath.Join(workingDir, PnpmLockfile), cachedPNPMVersion)
+	if err != nil {
+		return false, "", err
+	}
+	if !reusable {
+		return true, "", nil
+	}
+	sum, err := r.summer.Sum(inputs...)
 	if err != nil {
 		return false, "", err
 	}

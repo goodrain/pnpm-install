@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	npminstall "github.com/goodrain/pnpm-install"
+	pnpminstall "github.com/goodrain/pnpm-install"
 	"github.com/goodrain/pnpm-install/fakes"
 	"github.com/paketo-buildpacks/packit/v2/pexec"
 	"github.com/paketo-buildpacks/packit/v2/scribe"
@@ -87,19 +87,16 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				Expect(err).NotTo(HaveOccurred())
 
 				Expect(summer.SumCall.Receives.Paths[0]).To(Equal(filepath.Join(workingDir, "package.json")))
-				Expect(summer.SumCall.Receives.Paths[1]).To(Equal(filepath.Join(workingDir, "package-lock.json")))
+				Expect(summer.SumCall.Receives.Paths[1]).To(Equal(filepath.Join(workingDir, "pnpm-lock.yaml")))
 				Expect(summer.SumCall.Receives.Paths[2]).To(ContainSubstring("executable_response"))
 
 				Expect(run).To(BeFalse())
 				Expect(sha).To(BeEmpty())
 				for _, ex := range executions {
-					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
+					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "npm_config_manage_package_manager_versions=false")))
 				}
 				lastExecution := executions[len(executions)-1]
-				Expect(lastExecution.Args).To(Equal([]string{
-					"get",
-					"user-agent",
-				}))
+				Expect(lastExecution.Args).To(Equal([]string{"--version"}))
 				Expect(lastExecution.Dir).To(Equal(workingDir))
 			})
 		})
@@ -116,20 +113,17 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				Expect(err).NotTo(HaveOccurred())
 
 				Expect(summer.SumCall.Receives.Paths[0]).To(Equal(filepath.Join(workingDir, "package.json")))
-				Expect(summer.SumCall.Receives.Paths[1]).To(Equal(filepath.Join(workingDir, "package-lock.json")))
+				Expect(summer.SumCall.Receives.Paths[1]).To(Equal(filepath.Join(workingDir, "pnpm-lock.yaml")))
 				Expect(summer.SumCall.Receives.Paths[2]).To(ContainSubstring("executable_response"))
 
 				Expect(run).To(BeTrue())
 				Expect(sha).To(Equal("other-cache-sha"))
 				for _, ex := range executions {
-					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
+					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "npm_config_manage_package_manager_versions=false")))
 				}
 
 				lastExecution := executions[len(executions)-1]
-				Expect(lastExecution.Args).To(Equal([]string{
-					"get",
-					"user-agent",
-				}))
+				Expect(lastExecution.Args).To(Equal([]string{"--version"}))
 				Expect(lastExecution.Dir).To(Equal(workingDir))
 			})
 		})
@@ -144,20 +138,17 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				Expect(err).NotTo(HaveOccurred())
 
 				Expect(summer.SumCall.Receives.Paths[0]).To(Equal(filepath.Join(workingDir, "package.json")))
-				Expect(summer.SumCall.Receives.Paths[1]).To(Equal(filepath.Join(workingDir, "package-lock.json")))
+				Expect(summer.SumCall.Receives.Paths[1]).To(Equal(filepath.Join(workingDir, "pnpm-lock.yaml")))
 				Expect(summer.SumCall.Receives.Paths[2]).To(ContainSubstring("executable_response"))
 
 				Expect(run).To(BeTrue())
 				Expect(sha).To(Equal("other-cache-sha"))
 				for _, ex := range executions {
-					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
+					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "npm_config_manage_package_manager_versions=false")))
 				}
 
 				lastExecution := executions[len(executions)-1]
-				Expect(lastExecution.Args).To(Equal([]string{
-					"get",
-					"user-agent",
-				}))
+				Expect(lastExecution.Args).To(Equal([]string{"--version"}))
 				Expect(lastExecution.Dir).To(Equal(workingDir))
 			})
 		})
@@ -174,7 +165,7 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				})
 			})
 
-			context("when npm get user-agent fails to execute", func() {
+			context("when pnpm get user-agent fails to execute", func() {
 				it.Before(func() {
 					executable.ExecuteCall.Stub = func(execution pexec.Execution) error {
 						return errors.New("very bad error")
@@ -185,7 +176,7 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				it("fails", func() {
 					_, _, err := process.ShouldRun(workingDir, nil, "")
 					Expect(err).To(MatchError(ContainSubstring("very bad error")))
-					Expect(err).To(MatchError(ContainSubstring("failed to execute npm get user-agent")))
+					Expect(err).To(MatchError(ContainSubstring("failed to execute pnpm --version")))
 				})
 			})
 
@@ -197,11 +188,11 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 			it("succeeds", func() {
 				Expect(process.Run(modulesDir, cacheDir, workingDir, "some-npmrc-path", false)).To(Succeed())
 
-				Expect(executable.ExecuteCall.Receives.Execution.Args).To(Equal([]string{"ci", "--unsafe-perm", "--cache", cacheDir}))
+				Expect(executable.ExecuteCall.Receives.Execution.Args).To(Equal([]string{"install", "--frozen-lockfile", "--store-dir", filepath.Join(cacheDir, "store"), "--reporter=append-only"}))
 				Expect(executable.ExecuteCall.Receives.Execution.Dir).To(Equal(workingDir))
-				Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "NODE_ENV=development")))
+				Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "PNPM_HOME="+cacheDir, "CI=true", "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "NODE_ENV=development", "npm_config_manage_package_manager_versions=false")))
 				Expect(buffer.String()).To(ContainLines(
-					fmt.Sprintf("    Running 'npm ci --unsafe-perm --cache %s'", cacheDir),
+					fmt.Sprintf("    Running 'pnpm install --frozen-lockfile --store-dir %s --reporter=append-only'", filepath.Join(cacheDir, "store")),
 					"      stdout output",
 					"      stderr output",
 				))
@@ -216,11 +207,11 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 			it("succeeds", func() {
 				Expect(process.Run(modulesDir, cacheDir, workingDir, "some-npmrc-path", true)).To(Succeed())
 
-				Expect(executable.ExecuteCall.Receives.Execution.Args).To(Equal([]string{"ci", "--unsafe-perm", "--cache", cacheDir}))
+				Expect(executable.ExecuteCall.Receives.Execution.Args).To(Equal([]string{"install", "--frozen-lockfile", "--store-dir", filepath.Join(cacheDir, "store"), "--reporter=append-only"}))
 				Expect(executable.ExecuteCall.Receives.Execution.Dir).To(Equal(workingDir))
-				Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
+				Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "PNPM_HOME="+cacheDir, "CI=true", "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "npm_config_manage_package_manager_versions=false")))
 				Expect(buffer.String()).To(ContainLines(
-					fmt.Sprintf("    Running 'npm ci --unsafe-perm --cache %s'", cacheDir),
+					fmt.Sprintf("    Running 'pnpm install --frozen-lockfile --store-dir %s --reporter=append-only'", filepath.Join(cacheDir, "store")),
 					"      stdout output",
 					"      stderr output",
 				))
@@ -278,11 +269,11 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				it("returns an error", func() {
 					err := process.Run(modulesDir, cacheDir, workingDir, "", false)
 					Expect(buffer.String()).To(ContainLines(
-						fmt.Sprintf("    Running 'npm ci --unsafe-perm --cache %s'", cacheDir),
+						fmt.Sprintf("    Running 'pnpm install --frozen-lockfile --store-dir %s --reporter=append-only'", filepath.Join(cacheDir, "store")),
 						"      ci failure on stdout",
 						"      ci failure on stderr",
 					))
-					Expect(err).To(MatchError("npm ci failed: failed to execute"))
+					Expect(err).To(MatchError("pnpm install failed: failed to execute"))
 				})
 			})
 		})
