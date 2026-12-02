@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	npminstall "github.com/goodrain/pnpm-install"
+	pnpminstall "github.com/goodrain/pnpm-install"
 	"github.com/goodrain/pnpm-install/fakes"
 	"github.com/paketo-buildpacks/packit/v2/pexec"
 	"github.com/paketo-buildpacks/packit/v2/scribe"
@@ -90,6 +90,15 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 	})
 
 	context("ShouldRun", func() {
+		it.Before(func() {
+			previous := environment.LookupCall.Stub
+			environment.LookupCall.Stub = func(key string) (string, bool) {
+				if key == "NODE_HOME" {
+					return "fixture-node-home", true
+				}
+				return previous(key)
+			}
+		})
 		context("when the checksum matches the layer metadata shasum", func() {
 			it.Before(func() {
 				summer.SumCall.Returns.String = "some-cache-sha"
@@ -108,10 +117,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 				}
 				lastExecution := executions[len(executions)-1]
-				Expect(lastExecution.Args).To(Equal([]string{
-					"get",
-					"user-agent",
-				}))
+				Expect(lastExecution.Args).To(Equal([]string{"--version"}))
 				Expect(lastExecution.Dir).To(Equal(workingDir))
 			})
 		})
@@ -134,10 +140,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 				}
 				lastExecution := executions[len(executions)-1]
-				Expect(lastExecution.Args).To(Equal([]string{
-					"get",
-					"user-agent",
-				}))
+				Expect(lastExecution.Args).To(Equal([]string{"--version"}))
 				Expect(lastExecution.Dir).To(Equal(workingDir))
 			})
 		})
@@ -170,7 +173,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				})
 			})
 
-			context("when npm get user-agent fails to execute", func() {
+			context("when pnpm get user-agent fails to execute", func() {
 				it.Before(func() {
 					executable.ExecuteCall.Stub = func(execution pexec.Execution) error {
 						return errors.New("very bad error")
@@ -181,7 +184,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				it("fails", func() {
 					_, _, err := process.ShouldRun(workingDir, nil, "")
 					Expect(err).To(MatchError(ContainSubstring("very bad error")))
-					Expect(err).To(MatchError(ContainSubstring("failed to execute npm get user-agent")))
+					Expect(err).To(MatchError(ContainSubstring("failed to execute pnpm --version")))
 				})
 			})
 		})
@@ -189,7 +192,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 
 	context("Run", func() {
 		context("launch is false", func() {
-			it("runs the npm rebuild command", func() {
+			it("runs the pnpm rebuild command", func() {
 				Expect(process.Run(modulesDir, cacheDir, workingDir, "some-npmrc-path", false)).To(Succeed())
 
 				Expect(executable.ExecuteCall.CallCount).To(Equal(4))
@@ -197,29 +200,29 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				Expect(executions[0].Dir).To(Equal(workingDir))
 				Expect(executions[0].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 
-				Expect(executions[1].Args).To(Equal([]string{"run-script", "preinstall", "--if-present"}))
+				Expect(executions[1].Args).To(Equal([]string{"run", "--if-present", "preinstall"}))
 				Expect(executions[1].Dir).To(Equal(workingDir))
 				Expect(executions[1].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 				Expect(buffer.String()).To(ContainLines(
-					"    Running 'npm run-script preinstall --if-present'",
+					"    Running 'pnpm run --if-present preinstall'",
 					"      stdout output",
 					"      stderr output",
 				))
 
-				Expect(executions[2].Args).To(Equal([]string{"rebuild", "--nodedir="}))
+				Expect(executions[2].Args).To(Equal([]string{"rebuild"}))
 				Expect(executions[2].Dir).To(Equal(workingDir))
 				Expect(executions[2].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "NPM_CONFIG_LOGLEVEL=some-val", "NODE_ENV=development")))
 				Expect(buffer.String()).To(ContainLines(
-					"    Running 'npm rebuild --nodedir='",
+					"    Running 'pnpm rebuild'",
 					"      stdout output",
 					"      stderr output",
 				))
 
-				Expect(executions[3].Args).To(Equal([]string{"run-script", "postinstall", "--if-present"}))
+				Expect(executions[3].Args).To(Equal([]string{"run", "--if-present", "postinstall"}))
 				Expect(executions[3].Dir).To(Equal(workingDir))
 				Expect(executions[3].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 				Expect(buffer.String()).To(ContainLines(
-					"    Running 'npm run-script postinstall --if-present'",
+					"    Running 'pnpm run --if-present postinstall'",
 					"      stdout output",
 					"      stderr output",
 				))
@@ -231,7 +234,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 		})
 
 		context("launch is true", func() {
-			it("runs the npm rebuild command", func() {
+			it("runs the pnpm rebuild command", func() {
 				Expect(process.Run(modulesDir, cacheDir, workingDir, "some-npmrc-path", true)).To(Succeed())
 
 				Expect(executable.ExecuteCall.CallCount).To(Equal(4))
@@ -239,29 +242,29 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				Expect(executions[0].Dir).To(Equal(workingDir))
 				Expect(executions[0].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 
-				Expect(executions[1].Args).To(Equal([]string{"run-script", "preinstall", "--if-present"}))
+				Expect(executions[1].Args).To(Equal([]string{"run", "--if-present", "preinstall"}))
 				Expect(executions[1].Dir).To(Equal(workingDir))
 				Expect(executions[1].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 				Expect(buffer.String()).To(ContainLines(
-					"    Running 'npm run-script preinstall --if-present'",
+					"    Running 'pnpm run --if-present preinstall'",
 					"      stdout output",
 					"      stderr output",
 				))
 
-				Expect(executions[2].Args).To(Equal([]string{"rebuild", "--nodedir="}))
+				Expect(executions[2].Args).To(Equal([]string{"rebuild"}))
 				Expect(executions[2].Dir).To(Equal(workingDir))
 				Expect(executions[2].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "NPM_CONFIG_LOGLEVEL=some-val")))
 				Expect(buffer.String()).To(ContainLines(
-					"    Running 'npm rebuild --nodedir='",
+					"    Running 'pnpm rebuild'",
 					"      stdout output",
 					"      stderr output",
 				))
 
-				Expect(executions[3].Args).To(Equal([]string{"run-script", "postinstall", "--if-present"}))
+				Expect(executions[3].Args).To(Equal([]string{"run", "--if-present", "postinstall"}))
 				Expect(executions[3].Dir).To(Equal(workingDir))
 				Expect(executions[3].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 				Expect(buffer.String()).To(ContainLines(
-					"    Running 'npm run-script postinstall --if-present'",
+					"    Running 'pnpm run --if-present postinstall'",
 					"      stdout output",
 					"      stderr output",
 				))
@@ -273,7 +276,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 		})
 
 		context("when the package.json includes preinstall and postinstall scripts", func() {
-			it("runs the scripts before and after it runs the npm rebuild command", func() {
+			it("runs the scripts before and after it runs the pnpm rebuild command", func() {
 				Expect(process.Run(modulesDir, cacheDir, workingDir, "some-npmrc-path", true)).To(Succeed())
 
 				Expect(executable.ExecuteCall.CallCount).To(Equal(4))
@@ -281,29 +284,29 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				Expect(executions[0].Dir).To(Equal(workingDir))
 				Expect(executions[0].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 
-				Expect(executions[1].Args).To(Equal([]string{"run-script", "preinstall", "--if-present"}))
+				Expect(executions[1].Args).To(Equal([]string{"run", "--if-present", "preinstall"}))
 				Expect(executions[1].Dir).To(Equal(workingDir))
 				Expect(executions[1].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 				Expect(buffer.String()).To(ContainLines(
-					"    Running 'npm run-script preinstall --if-present'",
+					"    Running 'pnpm run --if-present preinstall'",
 					"      stdout output",
 					"      stderr output",
 				))
 
-				Expect(executions[2].Args).To(Equal([]string{"rebuild", "--nodedir="}))
+				Expect(executions[2].Args).To(Equal([]string{"rebuild"}))
 				Expect(executions[2].Dir).To(Equal(workingDir))
 				Expect(executions[2].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "NPM_CONFIG_LOGLEVEL=some-val")))
 				Expect(buffer.String()).To(ContainLines(
-					"    Running 'npm rebuild --nodedir='",
+					"    Running 'pnpm rebuild'",
 					"      stdout output",
 					"      stderr output",
 				))
 
-				Expect(executions[3].Args).To(Equal([]string{"run-script", "postinstall", "--if-present"}))
+				Expect(executions[3].Args).To(Equal([]string{"run", "--if-present", "postinstall"}))
 				Expect(executions[3].Dir).To(Equal(workingDir))
 				Expect(executions[3].Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 				Expect(buffer.String()).To(ContainLines(
-					"    Running 'npm run-script postinstall --if-present'",
+					"    Running 'pnpm run --if-present postinstall'",
 					"      stdout output",
 					"      stderr output",
 				))
@@ -315,7 +318,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 		})
 
 		context("failure cases", func() {
-			context("when npm list fails", func() {
+			context("when pnpm list fails", func() {
 				it("returns an error", func() {
 					executable.ExecuteCall.Stub = func(execution pexec.Execution) error {
 						if strings.Contains(strings.Join(execution.Args, " "), "list") {
@@ -336,7 +339,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 						"      stdout output",
 						"      stderr output",
 					))
-					Expect(err).To(MatchError("vendored node_modules have unmet dependencies: npm list failed: exit status 1"))
+					Expect(err).To(MatchError("vendored node_modules have unmet dependencies: pnpm list failed: exit status 1"))
 				})
 			})
 
@@ -375,7 +378,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				it("returns an error", func() {
 					err := process.Run(modulesDir, cacheDir, workingDir, "", true)
 					Expect(buffer.String()).To(ContainLines(
-						"    Running 'npm run-script preinstall --if-present'",
+						"    Running 'pnpm run --if-present preinstall'",
 						"      pre-install on stdout",
 						"      pre-install on stderr",
 					))
@@ -403,11 +406,11 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				it("returns an error", func() {
 					err := process.Run(modulesDir, cacheDir, workingDir, "", true)
 					Expect(buffer.String()).To(ContainLines(
-						"    Running 'npm rebuild --nodedir='",
+						"    Running 'pnpm rebuild'",
 						"      rebuild error on stdout",
 						"      rebuild error on stderr",
 					))
-					Expect(err).To(MatchError("npm rebuild failed: failed to rebuild"))
+					Expect(err).To(MatchError("pnpm rebuild failed: failed to rebuild"))
 				})
 			})
 
@@ -431,7 +434,7 @@ func testRebuildBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				it("returns an error", func() {
 					err := process.Run(modulesDir, cacheDir, workingDir, "", true)
 					Expect(buffer.String()).To(ContainLines(
-						"    Running 'npm run-script postinstall --if-present'",
+						"    Running 'pnpm run --if-present postinstall'",
 						"      postinstall on stdout",
 						"      postinstall on stderr",
 					))

@@ -5,9 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 
-	npminstall "github.com/goodrain/pnpm-install"
+	pnpminstall "github.com/goodrain/pnpm-install"
 	"github.com/goodrain/pnpm-install/fakes"
 	"github.com/paketo-buildpacks/packit/v2/pexec"
 	"github.com/paketo-buildpacks/packit/v2/scribe"
@@ -80,11 +81,11 @@ func testPruneBuildProcess(t *testing.T, context spec.G, it spec.S) {
 	context("Run", func() {
 		it("succeeds", func() {
 			Expect(process.Run(modulesDir, cacheDir, workingDir, "some-npmrc-path", true)).To(Succeed())
-			Expect(executable.ExecuteCall.Receives.Execution.Args).To(Equal([]string{"prune"}))
+			Expect(executable.ExecuteCall.Receives.Execution.Args).To(Equal([]string{"install", "--prod", "--ignore-scripts", "--frozen-lockfile", "--store-dir", filepath.Join(cacheDir, "store"), "--reporter=append-only"}))
 			Expect(executable.ExecuteCall.Receives.Execution.Dir).To(Equal(workingDir))
-			Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
+			Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "PNPM_HOME="+cacheDir, "CI=true", "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
 			Expect(buffer.String()).To(ContainLines(
-				"    Running 'npm prune'",
+				fmt.Sprintf("    Running 'pnpm install --prod --ignore-scripts --frozen-lockfile --store-dir %s --reporter=append-only'", filepath.Join(cacheDir, "store")),
 				"      stdout output",
 				"      stderr output",
 			))
@@ -107,11 +108,11 @@ func testPruneBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				it("returns an error", func() {
 					err := process.Run(modulesDir, cacheDir, workingDir, "", true)
 					Expect(buffer.String()).To(ContainLines(
-						"    Running 'npm prune'",
+						fmt.Sprintf("    Running 'pnpm install --prod --ignore-scripts --frozen-lockfile --store-dir %s --reporter=append-only'", filepath.Join(cacheDir, "store")),
 						"      install error on stdout",
 						"      install error on stderr",
 					))
-					Expect(err).To(MatchError("npm install failed: failed to execute"))
+					Expect(err).To(MatchError("pnpm production install failed: failed to execute"))
 				})
 			})
 		})

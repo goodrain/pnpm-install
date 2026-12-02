@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	npminstall "github.com/goodrain/pnpm-install"
+	pnpminstall "github.com/goodrain/pnpm-install"
 	"github.com/goodrain/pnpm-install/fakes"
 	"github.com/paketo-buildpacks/packit/v2/scribe"
 	"github.com/paketo-buildpacks/packit/v2/servicebindings"

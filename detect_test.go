@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	npminstall "github.com/goodrain/pnpm-install"
+	pnpminstall "github.com/goodrain/pnpm-install"
 	"github.com/paketo-buildpacks/packit/v2"
 	"github.com/sclevine/spec"
 
@@ -31,6 +31,7 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 		}`), 0600)).To(Succeed())
 
 		t.Setenv("BP_NODE_PROJECT_PATH", "")
+		Expect(os.WriteFile(filepath.Join(workingDir, "pnpm-lock.yaml"), []byte("lockfileVersion: '9.0'\nimporters:\n  .: {}\n"), 0600)).To(Succeed())
 
 		detect = pnpminstall.Detect()
 	})
@@ -43,6 +44,7 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 		Expect(result.Plan).To(Equal(packit.BuildPlan{
 			Provides: []packit.BuildPlanProvision{
 				{Name: pnpminstall.NodeModules},
+				{Name: pnpminstall.Npm},
 			},
 			Requires: []packit.BuildPlanRequirement{
 				{
@@ -51,12 +53,6 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 						Version:       "1.2.3",
 						VersionSource: "package.json",
 						Build:         true,
-					},
-				},
-				{
-					Name: pnpminstall.Npm,
-					Metadata: pnpminstall.BuildPlanMetadata{
-						Build: true,
 					},
 				},
 			},
@@ -78,16 +74,11 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 			Expect(result.Plan).To(Equal(packit.BuildPlan{
 				Provides: []packit.BuildPlanProvision{
 					{Name: pnpminstall.NodeModules},
+					{Name: pnpminstall.Npm},
 				},
 				Requires: []packit.BuildPlanRequirement{
 					{
 						Name: pnpminstall.Node,
-						Metadata: pnpminstall.BuildPlanMetadata{
-							Build: true,
-						},
-					},
-					{
-						Name: pnpminstall.Npm,
 						Metadata: pnpminstall.BuildPlanMetadata{
 							Build: true,
 						},
@@ -110,18 +101,18 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 		})
 	})
 
-	context("when $BP_NPM_INCLUDE_BUILD_PYTHON env variable is present", func() {
+	context("when $BP_PNPM_INCLUDE_BUILD_PYTHON env variable is present", func() {
 		it.Before(func() {
 			Expect(os.WriteFile(filePath, []byte(`{
 			}`), 0600)).To(Succeed())
 		})
 
 		it.After(func() {
-			Expect(os.Unsetenv("BP_NPM_INCLUDE_BUILD_PYTHON")).To(Succeed())
+			Expect(os.Unsetenv("BP_PNPM_INCLUDE_BUILD_PYTHON")).To(Succeed())
 		})
 
 		it("has been set to true, it should include cpython buildpack", func() {
-			Expect(os.Setenv("BP_NPM_INCLUDE_BUILD_PYTHON", "true")).To(Succeed())
+			Expect(os.Setenv("BP_PNPM_INCLUDE_BUILD_PYTHON", "true")).To(Succeed())
 			result, err := detect(packit.DetectContext{
 				WorkingDir: workingDir,
 			})
@@ -129,6 +120,7 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 			Expect(result.Plan).To(Equal(packit.BuildPlan{
 				Provides: []packit.BuildPlanProvision{
 					{Name: pnpminstall.NodeModules},
+					{Name: pnpminstall.Npm},
 				},
 				Requires: []packit.BuildPlanRequirement{
 					{
@@ -142,12 +134,6 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 						Metadata: pnpminstall.BuildPlanMetadata{
 							Build:  true,
 							Launch: false,
-						},
-					},
-					{
-						Name: pnpminstall.Npm,
-						Metadata: pnpminstall.BuildPlanMetadata{
-							Build: true,
 						},
 					},
 				},
@@ -156,7 +142,7 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 		})
 
 		it("has no value, it should include cpython buildpack", func() {
-			Expect(os.Setenv("BP_NPM_INCLUDE_BUILD_PYTHON", "")).To(Succeed())
+			Expect(os.Setenv("BP_PNPM_INCLUDE_BUILD_PYTHON", "")).To(Succeed())
 
 			result, err := detect(packit.DetectContext{
 				WorkingDir: workingDir,
@@ -165,6 +151,7 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 			Expect(result.Plan).To(Equal(packit.BuildPlan{
 				Provides: []packit.BuildPlanProvision{
 					{Name: pnpminstall.NodeModules},
+					{Name: pnpminstall.Npm},
 				},
 				Requires: []packit.BuildPlanRequirement{
 					{
@@ -180,18 +167,12 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 							Launch: false,
 						},
 					},
-					{
-						Name: pnpminstall.Npm,
-						Metadata: pnpminstall.BuildPlanMetadata{
-							Build: true,
-						},
-					},
 				},
 			}))
 		})
 
 		it("has been set to false, it does not include cpython buildpack", func() {
-			Expect(os.Setenv("BP_NPM_INCLUDE_BUILD_PYTHON", "false")).To(Succeed())
+			Expect(os.Setenv("BP_PNPM_INCLUDE_BUILD_PYTHON", "false")).To(Succeed())
 
 			result, err := detect(packit.DetectContext{
 				WorkingDir: workingDir,
@@ -200,16 +181,11 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 			Expect(result.Plan).To(Equal(packit.BuildPlan{
 				Provides: []packit.BuildPlanProvision{
 					{Name: pnpminstall.NodeModules},
+					{Name: pnpminstall.Npm},
 				},
 				Requires: []packit.BuildPlanRequirement{
 					{
 						Name: pnpminstall.Node,
-						Metadata: pnpminstall.BuildPlanMetadata{
-							Build: true,
-						},
-					},
-					{
-						Name: pnpminstall.Npm,
 						Metadata: pnpminstall.BuildPlanMetadata{
 							Build: true,
 						},
@@ -219,7 +195,7 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 		})
 
 		it("has been set to a random string, it does not include cpython buildpack", func() {
-			Expect(os.Setenv("BP_NPM_INCLUDE_BUILD_PYTHON", "random-string")).To(Succeed())
+			Expect(os.Setenv("BP_PNPM_INCLUDE_BUILD_PYTHON", "random-string")).To(Succeed())
 
 			result, err := detect(packit.DetectContext{
 				WorkingDir: workingDir,
@@ -228,16 +204,11 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 			Expect(result.Plan).To(Equal(packit.BuildPlan{
 				Provides: []packit.BuildPlanProvision{
 					{Name: pnpminstall.NodeModules},
+					{Name: pnpminstall.Npm},
 				},
 				Requires: []packit.BuildPlanRequirement{
 					{
 						Name: pnpminstall.Node,
-						Metadata: pnpminstall.BuildPlanMetadata{
-							Build: true,
-						},
-					},
-					{
-						Name: pnpminstall.Npm,
 						Metadata: pnpminstall.BuildPlanMetadata{
 							Build: true,
 						},

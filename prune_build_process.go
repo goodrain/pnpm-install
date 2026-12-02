@@ -3,6 +3,7 @@ package pnpminstall
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/paketo-buildpacks/packit/v2/pexec"
@@ -31,7 +32,7 @@ func (r PruneBuildProcess) Run(modulesDir, cacheDir, workingDir, npmrcPath strin
 	environment := os.Environ()
 
 	// Set CI=true for pnpm to work correctly in CI environments
-	environment = append(environment, "CI=true")
+	environment = append(environment, "PNPM_HOME="+cacheDir, "CI=true")
 
 	if value, ok := r.environment.Lookup("NPM_CONFIG_LOGLEVEL"); ok {
 		environment = append(environment, fmt.Sprintf("NPM_CONFIG_LOGLEVEL=%s", value))
@@ -41,8 +42,11 @@ func (r PruneBuildProcess) Run(modulesDir, cacheDir, workingDir, npmrcPath strin
 		environment = append(environment, fmt.Sprintf("NPM_CONFIG_GLOBALCONFIG=%s", npmrcPath))
 	}
 
-	// Use pnpm prune --prod to remove devDependencies
-	args := []string{"prune", "--prod"}
+	// pnpm prune is not workspace-recursive. A locked production install
+	// respects workspace links. The first install/rebuild already executed
+	// approved scripts with build tools available; do not repeat them after
+	// removing development dependencies.
+	args := []string{"install", "--prod", "--ignore-scripts", "--frozen-lockfile", "--store-dir", filepath.Join(cacheDir, "store"), "--reporter=append-only"}
 	r.logger.Subprocess("Running 'pnpm %s'", strings.Join(args, " "))
 
 	err := r.executable.Execute(pexec.Execution{
@@ -53,7 +57,7 @@ func (r PruneBuildProcess) Run(modulesDir, cacheDir, workingDir, npmrcPath strin
 		Env:    environment,
 	})
 	if err != nil {
-		return fmt.Errorf("pnpm prune failed: %w", err)
+		return fmt.Errorf("pnpm production install failed: %w", err)
 	}
 
 	return nil

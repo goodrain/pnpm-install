@@ -1,11 +1,13 @@
 package pnpminstall
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 
@@ -70,7 +72,15 @@ func Build(entryResolver EntryResolver,
 	linker Symlinker,
 	environment EnvironmentConfig,
 	symlinkResolver SymlinkResolver,
+	bootstrap ...PNPMExecutables,
 ) packit.BuildFunc {
+	tools := PNPMExecutables{Pnpm: pexec.NewExecutable("pnpm"), Npm: pexec.NewExecutable("npm")}
+	if len(bootstrap) == 1 {
+		tools = bootstrap[0]
+	}
+	if tools.Transport == nil {
+		tools.Transport = defaultPNPMTransport{}
+	}
 	return func(context packit.BuildContext) (packit.BuildResult, error) {
 		logger.Title("%s %s", context.BuildpackInfo.Name, context.BuildpackInfo.Version)
 
@@ -86,11 +96,21 @@ func Build(entryResolver EntryResolver,
 			return packit.BuildResult{}, err
 		}
 
+		distribution, distributionErr := loadPNPMDistribution(context.CNBPath)
+		if distributionErr != nil {
+			return packit.BuildResult{}, distributionErr
+		}
+		defaultVersion := "latest"
+		if distribution != nil {
+			defaultVersion = distribution.Version
+		}
 		// Determine pnpm version from multiple sources (priority order):
 		// 1. BP_PNPM_VERSION environment variable
 		// 2. packageManager field in package.json (e.g., "pnpm@9.0.0")
-		// 3. Default to "latest"
+		// 3. Verified metadata default, or legacy "latest" when absent
 		pnpmVersion, found := environment.Lookup("BP_PNPM_VERSION")
+		pnpmVersion = strings.TrimSpace(pnpmVersion)
+		found = found && pnpmVersion != ""
 		versionSource := "default"
 		if found {
 			versionSource = "BP_PNPM_VERSION"
@@ -101,45 +121,71 @@ func Build(entryResolver EntryResolver,
 				var pkg struct {
 					PackageManager string `json:"packageManager"`
 				}
-				if err := json.Unmarshal(data, &pkg); err == nil && pkg.PackageManager != "" {
-					// Parse "pnpm@9.0.0" format
-					re := regexp.MustCompile(`^pnpm@(.+)$`)
-					if matches := re.FindStringSubmatch(pkg.PackageManager); len(matches) == 2 {
-						pnpmVersion = matches[1]
-						versionSource = "package.json"
+				if err := json.Unmarshal(data, &pkg); err != nil {
+					return packit.BuildResult{}, fmt.Errorf("invalid packageManager declaration in package.json: %w", err)
+				}
+				if pkg.PackageManager != "" {
+					manager, version, ok := strings.Cut(pkg.PackageManager, "@")
+					if !ok || manager != "pnpm" || strings.TrimSpace(version) == "" {
+						return packit.BuildResult{}, fmt.Errorf("packageManager must declare a supported pnpm version")
 					}
+					pnpmVersion = version
+					versionSource = "package.json"
 				}
 			}
 			if pnpmVersion == "" {
-				pnpmVersion = "latest"
+				pnpmVersion = defaultVersion
 			}
 		}
 
-		// Check if pnpm is available
-		pnpmCheck := pexec.NewExecutable("pnpm")
-		err = pnpmCheck.Execute(pexec.Execution{
-			Args:   []string{"--version"},
-			Stdout: logger.ActionWriter,
-			Stderr: logger.ActionWriter,
-		})
-		if err != nil || found {
-			// pnpm not found or user specified a version, install it globally
-			if err != nil {
-				logger.Process("Installing pnpm version %s (source: %s)", pnpmVersion, versionSource)
-			} else {
-				logger.Process("Installing custom pnpm version %s (source: %s)", pnpmVersion, versionSource)
-			}
+		if len(bootstrap) > 1 || tools.Pnpm == nil || tools.Npm == nil {
+			return packit.BuildResult{}, fmt.Errorf("invalid pnpm bootstrap executables")
+		}
+		requestedVersion, integrityChecksum, requestErr := pnpmRequest(pnpmVersion)
+		if requestErr != nil {
+			return packit.BuildResult{}, requestErr
+		}
+		if integrityChecksum != "" && (distribution == nil || requestedVersion != distribution.Version) {
+			return packit.BuildResult{}, fmt.Errorf("integrity-qualified pnpm version needs matching verified distribution metadata")
+		}
+		pnpmVersion = requestedVersion
+		if err := validatePNPMVersionRequest(pnpmVersion); err != nil {
+			return packit.BuildResult{}, err
+		}
+		// A cached executable is reusable only when its actual version meets
+		// the request. The mutable 'latest' default cannot prove freshness.
+		var versionOutput bytes.Buffer
+		check := func() error {
+			versionOutput.Reset()
+			return tools.Pnpm.Execute(pexec.Execution{Args: []string{"--version"}, Dir: projectPath,
+				Stdout: io.MultiWriter(&versionOutput, logger.ActionWriter), Stderr: logger.ActionWriter})
+		}
+		err = check()
+		if err != nil || (distribution != nil && distribution.Version == pnpmVersion) || !pnpmVersionMatches(pnpmVersion, versionOutput.String()) {
+			logger.Process("Installing pnpm version %s (source: %s)", pnpmVersion, versionSource)
 			args := []string{"install", "-g", fmt.Sprintf("pnpm@%s", pnpmVersion)}
+			if distribution != nil && distribution.Version == pnpmVersion {
+				archive, cleanup, fetchErr := fetchPNPMDistribution(context.CNBPath, *distribution, integrityChecksum, tools.Transport)
+				if fetchErr != nil {
+					return packit.BuildResult{}, fetchErr
+				}
+				defer cleanup()
+				args = []string{"install", "-g", archive}
+			}
 			logger.Subprocess("Running 'npm %s'", strings.Join(args, " "))
-
-			err = pexec.NewExecutable("npm").Execute(pexec.Execution{
-				Args:   args,
-				Dir:    projectPath,
-				Stdout: logger.ActionWriter,
-				Stderr: logger.ActionWriter,
-			})
-			if err != nil {
+			if err = tools.Npm.Execute(pexec.Execution{Args: args, Dir: projectPath,
+				Stdout: logger.ActionWriter, Stderr: logger.ActionWriter}); err != nil {
 				return packit.BuildResult{}, fmt.Errorf("installation of pnpm failed: %w", err)
+			}
+			if err = check(); err != nil {
+				return packit.BuildResult{}, fmt.Errorf("checking installed pnpm version failed: %w", err)
+			}
+			if pnpmVersion == "latest" {
+				if !pnpmVersionMatches("*", versionOutput.String()) {
+					return packit.BuildResult{}, fmt.Errorf("installed pnpm did not report a valid version")
+				}
+			} else if !pnpmVersionMatches(pnpmVersion, versionOutput.String()) {
+				return packit.BuildResult{}, fmt.Errorf("installed pnpm version %q does not satisfy requested %q", strings.TrimSpace(versionOutput.String()), pnpmVersion)
 			}
 		}
 
@@ -258,7 +304,7 @@ func Build(entryResolver EntryResolver,
 				}
 			}
 			layer.Build = true
-			layer.Cache = true
+			layer.Cache = !run || sha != ""
 
 			layers = append(layers, layer)
 		}
@@ -282,16 +328,42 @@ func Build(entryResolver EntryResolver,
 					return packit.BuildResult{}, err
 				}
 
+				restoreWorkspace := func() error { return nil }
 				if build {
+					// Copy workspace packages before installing production
+					// dependencies: pnpm follows their source symlinks too.
+					lockfilePath := filepath.Join(projectPath, PnpmLockfile)
+					if err := symlinkResolver.Copy(lockfilePath, buildLayerPath, layer.Path); err != nil {
+						return packit.BuildResult{}, err
+					}
+					// Detach the workspace link before copying so production
+					// dependency installation cannot mutate the build cache.
+					if err := os.RemoveAll(filepath.Join(projectPath, "node_modules")); err != nil {
+						return packit.BuildResult{}, err
+					}
 					err := fs.Copy(filepath.Join(buildLayerPath, "node_modules"), filepath.Join(projectPath, "node_modules"))
 					if err != nil {
 						return packit.BuildResult{}, err
+					}
+					if relinker, ok := symlinkResolver.(WorkspaceRelinker); ok {
+						restoreWorkspace = func() error { return relinker.Relink(lockfilePath, buildLayerPath) }
+						if err := relinker.Relink(lockfilePath, layer.Path); err != nil {
+							return packit.BuildResult{}, errors.Join(err, restoreWorkspace())
+						}
 					}
 					process = pruneProcess
 				}
 
 				duration, err := clock.Measure(func() error {
-					return process.Run(layer.Path, pnpmCacheLayer.Path, projectPath, globalNpmrcPath, true)
+					installErr := process.Run(layer.Path, pnpmCacheLayer.Path, projectPath, globalNpmrcPath, true)
+					if installErr == nil && !build {
+						// CI/rebuild may include development dependencies. A
+						// launch-only layer must also enforce production scope.
+						installErr = pruneProcess.Run(layer.Path, pnpmCacheLayer.Path, projectPath, globalNpmrcPath, true)
+					}
+					// Later buildpacks must still see the unmodified build
+					// packages, including when the production install fails.
+					return errors.Join(installErr, restoreWorkspace())
 				})
 				if err != nil {
 					return packit.BuildResult{}, err
@@ -303,7 +375,9 @@ func Build(entryResolver EntryResolver,
 					if err != nil {
 						return packit.BuildResult{}, err
 					}
-
+					// Later buildpacks still need development dependencies.
+					// The launch exec.d helper rewires this link to the
+					// production layer when the application actually starts.
 					targetLayerPath = buildLayerPath
 				}
 
@@ -329,12 +403,7 @@ func Build(entryResolver EntryResolver,
 					}
 				}
 
-				if build {
-					err = symlinkResolver.Copy(filepath.Join(projectPath, PnpmLockfile), buildLayerPath, layer.Path)
-					if err != nil {
-						return packit.BuildResult{}, err
-					}
-				} else {
+				if !build {
 					err = symlinkResolver.Resolve(filepath.Join(projectPath, PnpmLockfile), targetLayerPath)
 					if err != nil {
 						return packit.BuildResult{}, err

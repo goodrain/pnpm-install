@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	npminstall "github.com/goodrain/pnpm-install"
+	pnpminstall "github.com/goodrain/pnpm-install"
 	"github.com/sclevine/spec"
 
 	. "github.com/onsi/gomega"
