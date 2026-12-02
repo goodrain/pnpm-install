@@ -93,7 +93,7 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				Expect(run).To(BeFalse())
 				Expect(sha).To(BeEmpty())
 				for _, ex := range executions {
-					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
+					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "npm_config_manage_package_manager_versions=false")))
 				}
 				lastExecution := executions[len(executions)-1]
 				Expect(lastExecution.Args).To(Equal([]string{"--version"}))
@@ -119,7 +119,7 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				Expect(run).To(BeTrue())
 				Expect(sha).To(Equal("other-cache-sha"))
 				for _, ex := range executions {
-					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
+					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "npm_config_manage_package_manager_versions=false")))
 				}
 
 				lastExecution := executions[len(executions)-1]
@@ -144,7 +144,7 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 				Expect(run).To(BeTrue())
 				Expect(sha).To(Equal("other-cache-sha"))
 				for _, ex := range executions {
-					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
+					Expect(ex.Env).To(Equal(append(os.Environ(), "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "npm_config_manage_package_manager_versions=false")))
 				}
 
 				lastExecution := executions[len(executions)-1]
@@ -190,7 +190,7 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 
 				Expect(executable.ExecuteCall.Receives.Execution.Args).To(Equal([]string{"install", "--frozen-lockfile", "--store-dir", filepath.Join(cacheDir, "store"), "--reporter=append-only"}))
 				Expect(executable.ExecuteCall.Receives.Execution.Dir).To(Equal(workingDir))
-				Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "PNPM_HOME="+cacheDir, "CI=true", "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "NODE_ENV=development")))
+				Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "PNPM_HOME="+cacheDir, "CI=true", "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "NODE_ENV=development", "npm_config_manage_package_manager_versions=false")))
 				Expect(buffer.String()).To(ContainLines(
 					fmt.Sprintf("    Running 'pnpm install --frozen-lockfile --store-dir %s --reporter=append-only'", filepath.Join(cacheDir, "store")),
 					"      stdout output",
@@ -209,7 +209,7 @@ func testCIBuildProcess(t *testing.T, context spec.G, it spec.S) {
 
 				Expect(executable.ExecuteCall.Receives.Execution.Args).To(Equal([]string{"install", "--frozen-lockfile", "--store-dir", filepath.Join(cacheDir, "store"), "--reporter=append-only"}))
 				Expect(executable.ExecuteCall.Receives.Execution.Dir).To(Equal(workingDir))
-				Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "PNPM_HOME="+cacheDir, "CI=true", "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
+				Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "PNPM_HOME="+cacheDir, "CI=true", "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "npm_config_manage_package_manager_versions=false")))
 				Expect(buffer.String()).To(ContainLines(
 					fmt.Sprintf("    Running 'pnpm install --frozen-lockfile --store-dir %s --reporter=append-only'", filepath.Join(cacheDir, "store")),
 					"      stdout output",

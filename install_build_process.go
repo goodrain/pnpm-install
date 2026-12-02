@@ -14,7 +14,7 @@ import (
 
 func NewInstallBuildProcess(executable Executable, environment EnvironmentConfig, logger scribe.Logger) InstallBuildProcess {
 	return InstallBuildProcess{
-		executable:  executable,
+		executable:  controlledPNPMExecutable{executable: executable},
 		environment: environment,
 		logger:      logger,
 	}

@@ -12,7 +12,7 @@ import (
 
 func NewPruneBuildProcess(executable Executable, environment EnvironmentConfig, logger scribe.Logger) PruneBuildProcess {
 	return PruneBuildProcess{
-		executable:  executable,
+		executable:  controlledPNPMExecutable{executable: executable},
 		environment: environment,
 		logger:      logger,
 	}

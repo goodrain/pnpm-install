@@ -81,6 +81,9 @@ func Build(entryResolver EntryResolver,
 	if tools.Transport == nil {
 		tools.Transport = defaultPNPMTransport{}
 	}
+	if tools.Pnpm != nil {
+		tools.Pnpm = controlledPNPMExecutable{executable: tools.Pnpm}
+	}
 	return func(context packit.BuildContext) (packit.BuildResult, error) {
 		logger.Title("%s %s", context.BuildpackInfo.Name, context.BuildpackInfo.Version)
 
@@ -303,6 +306,7 @@ func Build(entryResolver EntryResolver,
 					return packit.BuildResult{}, err
 				}
 			}
+			disablePNPMVersionManagement(layer.BuildEnv)
 			layer.Build = true
 			layer.Cache = !run || sha != ""
 
@@ -459,6 +463,7 @@ func Build(entryResolver EntryResolver,
 				}
 			}
 
+			disablePNPMVersionManagement(layer.LaunchEnv)
 			layer.Launch = true
 
 			layers = append(layers, layer)

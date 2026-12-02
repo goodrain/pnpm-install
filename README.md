@@ -92,7 +92,7 @@ and the module may require other shared objects.
 
 ## PNPM fork behavior
 
-- `BP_PNPM_VERSION` takes precedence over `package.json`'s `packageManager`; the buildpack's declared default is used otherwise. Cached PNPM executables must satisfy the request, and a newly installed executable is checked again.
+- `BP_PNPM_VERSION` takes precedence over `package.json`'s `packageManager`; the buildpack's declared default is used otherwise. Cached PNPM executables must satisfy the request, and a newly installed executable is checked again. Automatic PNPM version management is disabled for bootstrap, build commands, subsequent buildpacks and launch, so PNPM cannot independently override the selected version or download another CLI.
 - Release metadata declares an exact default and a verified distribution. The tarball is downloaded to a temporary file, checked before npm sees it, installed, and removed. `BP_DEPENDENCY_MIRROR` supports HTTPS or `file://` mirrors; relative file mirrors resolve from the buildpack directory, never the application directory.
 - Corepack integrity-qualified packageManager versions are verified when they match a declared distribution. A different integrity-qualified version without a matching verified distribution fails explicitly; the integrity suffix is never silently discarded.
 - Build-module cache keys include the actual Node binary, target and inherited package-manager configuration, and available npmrc inputs. Workspace/local directory inputs conservatively rebuild module layers because their code can change without a lockfile version change. The PNPM download store remains cached.

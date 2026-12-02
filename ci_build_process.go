@@ -21,7 +21,7 @@ type CIBuildProcess struct {
 
 func NewCIBuildProcess(executable Executable, summer Summer, environment EnvironmentConfig, logger scribe.Logger) CIBuildProcess {
 	return CIBuildProcess{
-		executable:  executable,
+		executable:  controlledPNPMExecutable{executable: executable},
 		summer:      summer,
 		environment: environment,
 		logger:      logger,

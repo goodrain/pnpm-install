@@ -88,7 +88,11 @@ targets = [{os="linux",arch="amd64"},{os="linux",arch="arm64"}]
 			}
 			installed := test.before
 			pnpm, npm := &fakes.Executable{}, &fakes.Executable{}
-			pnpm.ExecuteCall.Stub = func(execution pexec.Execution) error { _, err := fmt.Fprintln(execution.Stdout, installed); return err }
+			pnpm.ExecuteCall.Stub = func(execution pexec.Execution) error {
+				assertPNPMVersionSwitchDisabled(t, execution)
+				_, err := fmt.Fprintln(execution.Stdout, installed)
+				return err
+			}
 			npm.ExecuteCall.Stub = func(execution pexec.Execution) error {
 				if test.metadata {
 					if len(execution.Args) != 3 || execution.Args[0] != "install" || execution.Args[1] != "-g" {
@@ -257,9 +261,11 @@ func TestUnitPNPMLaunchLayerKeepsProductionModulesAndPreservesBuildCache(t *test
 	pnpm := &fakes.Executable{}
 	pnpm.ExecuteCall.Stub = func(execution pexec.Execution) error { _, err := fmt.Fprintln(execution.Stdout, "10.0.0"); return err }
 	build := pnpminstall.Build(resolver, &fakes.ConfigurationManager{}, manager, prune, chronos.DefaultClock, scribe.NewEmitter(io.Discard), &fakes.SBOMGenerator{}, pnpminstall.NewLinker(t.TempDir()), env, &fakes.SymlinkResolver{}, pnpminstall.PNPMExecutables{Pnpm: pnpm, Npm: &fakes.Executable{}})
-	if _, err := build(packit.BuildContext{WorkingDir: work, CNBPath: cnb, Layers: packit.Layers{Path: layers}}); err != nil {
+	result, err := build(packit.BuildContext{WorkingDir: work, CNBPath: cnb, Layers: packit.Layers{Path: layers}})
+	if err != nil {
 		t.Fatal(err)
 	}
+	assertPNPMLayerVersionSwitchDisabled(t, result)
 	runtimePath, err := filepath.EvalSymlinks(filepath.Join(work, "node_modules"))
 	if err != nil {
 		t.Fatal(err)
@@ -318,9 +324,11 @@ func TestUnitPNPMCachedLayersKeepBuildToolsUntilLaunch(t *testing.T) {
 	pnpm := &fakes.Executable{}
 	pnpm.ExecuteCall.Stub = func(execution pexec.Execution) error { _, err := fmt.Fprintln(execution.Stdout, "10.0.0"); return err }
 	build := pnpminstall.Build(resolver, &fakes.ConfigurationManager{}, manager, &fakes.PruneProcess{}, chronos.DefaultClock, scribe.NewEmitter(io.Discard), &fakes.SBOMGenerator{}, pnpminstall.NewLinker(t.TempDir()), env, &fakes.SymlinkResolver{}, pnpminstall.PNPMExecutables{Pnpm: pnpm, Npm: &fakes.Executable{}})
-	if _, err := build(packit.BuildContext{WorkingDir: work, CNBPath: cnb, Layers: packit.Layers{Path: layers}}); err != nil {
+	result, err := build(packit.BuildContext{WorkingDir: work, CNBPath: cnb, Layers: packit.Layers{Path: layers}})
+	if err != nil {
 		t.Fatal(err)
 	}
+	assertPNPMLayerVersionSwitchDisabled(t, result)
 	actual, err := filepath.EvalSymlinks(filepath.Join(work, "node_modules"))
 	if err != nil {
 		t.Fatal(err)
@@ -497,9 +505,11 @@ func TestUnitPNPMLaunchOnlyInstallExcludesDevelopmentDependencies(t *testing.T) 
 	pnpm := &fakes.Executable{}
 	pnpm.ExecuteCall.Stub = func(execution pexec.Execution) error { _, err := fmt.Fprintln(execution.Stdout, "10.0.0"); return err }
 	build := pnpminstall.Build(resolver, &fakes.ConfigurationManager{}, manager, prune, chronos.DefaultClock, scribe.NewEmitter(io.Discard), &fakes.SBOMGenerator{}, pnpminstall.NewLinker(t.TempDir()), env, &fakes.SymlinkResolver{}, pnpminstall.PNPMExecutables{Pnpm: pnpm, Npm: &fakes.Executable{}})
-	if _, err := build(packit.BuildContext{WorkingDir: work, CNBPath: cnb, Layers: packit.Layers{Path: layers}}); err != nil {
+	result, err := build(packit.BuildContext{WorkingDir: work, CNBPath: cnb, Layers: packit.Layers{Path: layers}})
+	if err != nil {
 		t.Fatal(err)
 	}
+	assertPNPMLayerVersionSwitchDisabled(t, result)
 	if _, err := os.Stat(filepath.Join(work, "node_modules/prod.flag")); err != nil {
 		t.Fatal(err)
 	}

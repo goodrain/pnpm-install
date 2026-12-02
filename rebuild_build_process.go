@@ -21,7 +21,7 @@ type RebuildBuildProcess struct {
 
 func NewRebuildBuildProcess(executable Executable, summer Summer, environment EnvironmentConfig, logger scribe.Logger) RebuildBuildProcess {
 	return RebuildBuildProcess{
-		executable:  executable,
+		executable:  controlledPNPMExecutable{executable: executable},
 		summer:      summer,
 		environment: environment,
 		logger:      logger,

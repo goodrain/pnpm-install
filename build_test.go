@@ -170,6 +170,8 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(buildLayer.Path).To(Equal(filepath.Join(layersDir, "build-modules")))
 			Expect(buildLayer.SharedEnv).To(Equal(packit.Environment{}))
 			Expect(buildLayer.BuildEnv).To(Equal(packit.Environment{
+				"npm_config_manage_package_manager_versions.override": "false",
+				"NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS.override": "false",
 				"PATH.append":       filepath.Join(layersDir, "build-modules", "node_modules", ".bin"),
 				"PATH.prepend":      filepath.Join(layersDir, "build-modules", "node_modules", ".bin_local"),
 				"PATH.delim":        ":",
@@ -336,11 +338,13 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(launchLayer.SharedEnv).To(Equal(packit.Environment{}))
 			Expect(launchLayer.BuildEnv).To(Equal(packit.Environment{}))
 			Expect(launchLayer.LaunchEnv).To(Equal(packit.Environment{
-				"NPM_CONFIG_LOGLEVEL.default": "error",
-				"NODE_PROJECT_PATH.default":   workingDir,
-				"PATH.append":                 filepath.Join(layersDir, "launch-modules", "node_modules", ".bin"),
-				"PATH.prepend":                filepath.Join(layersDir, "launch-modules", "node_modules", ".bin_local"),
-				"PATH.delim":                  ":",
+				"npm_config_manage_package_manager_versions.override": "false",
+				"NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS.override": "false",
+				"NPM_CONFIG_LOGLEVEL.default":                         "error",
+				"NODE_PROJECT_PATH.default":                           workingDir,
+				"PATH.append":                                         filepath.Join(layersDir, "launch-modules", "node_modules", ".bin"),
+				"PATH.prepend":                                        filepath.Join(layersDir, "launch-modules", "node_modules", ".bin_local"),
+				"PATH.delim":                                          ":",
 			}))
 			Expect(launchLayer.ProcessLaunchEnv).To(Equal(map[string]packit.Environment{}))
 			Expect(launchLayer.Build).To(BeFalse())
@@ -540,6 +544,8 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(buildLayer.Path).To(Equal(filepath.Join(layersDir, "build-modules")))
 			Expect(buildLayer.SharedEnv).To(Equal(packit.Environment{}))
 			Expect(buildLayer.BuildEnv).To(Equal(packit.Environment{
+				"npm_config_manage_package_manager_versions.override": "false",
+				"NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS.override": "false",
 				"PATH.append":       filepath.Join(layersDir, "build-modules", "node_modules", ".bin"),
 				"PATH.prepend":      filepath.Join(layersDir, "build-modules", "node_modules", ".bin_local"),
 				"PATH.delim":        ":",
@@ -651,11 +657,13 @@ func testBuild(t *testing.T, context spec.G, it spec.S) {
 			Expect(launchLayer.SharedEnv).To(Equal(packit.Environment{}))
 			Expect(launchLayer.BuildEnv).To(Equal(packit.Environment{}))
 			Expect(launchLayer.LaunchEnv).To(Equal(packit.Environment{
-				"NPM_CONFIG_LOGLEVEL.default": "error",
-				"NODE_PROJECT_PATH.default":   workingDir,
-				"PATH.append":                 filepath.Join(layersDir, "launch-modules", "node_modules", ".bin"),
-				"PATH.prepend":                filepath.Join(layersDir, "launch-modules", "node_modules", ".bin_local"),
-				"PATH.delim":                  ":",
+				"npm_config_manage_package_manager_versions.override": "false",
+				"NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS.override": "false",
+				"NPM_CONFIG_LOGLEVEL.default":                         "error",
+				"NODE_PROJECT_PATH.default":                           workingDir,
+				"PATH.append":                                         filepath.Join(layersDir, "launch-modules", "node_modules", ".bin"),
+				"PATH.prepend":                                        filepath.Join(layersDir, "launch-modules", "node_modules", ".bin_local"),
+				"PATH.delim":                                          ":",
 			}))
 			Expect(launchLayer.ProcessLaunchEnv).To(Equal(map[string]packit.Environment{}))
 			Expect(launchLayer.Build).To(BeFalse())

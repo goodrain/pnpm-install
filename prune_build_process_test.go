@@ -83,7 +83,7 @@ func testPruneBuildProcess(t *testing.T, context spec.G, it spec.S) {
 			Expect(process.Run(modulesDir, cacheDir, workingDir, "some-npmrc-path", true)).To(Succeed())
 			Expect(executable.ExecuteCall.Receives.Execution.Args).To(Equal([]string{"install", "--prod", "--ignore-scripts", "--frozen-lockfile", "--store-dir", filepath.Join(cacheDir, "store"), "--reporter=append-only"}))
 			Expect(executable.ExecuteCall.Receives.Execution.Dir).To(Equal(workingDir))
-			Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "PNPM_HOME="+cacheDir, "CI=true", "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path")))
+			Expect(executable.ExecuteCall.Receives.Execution.Env).To(Equal(append(os.Environ(), "PNPM_HOME="+cacheDir, "CI=true", "NPM_CONFIG_LOGLEVEL=some-val", "NPM_CONFIG_GLOBALCONFIG=some-npmrc-path", "npm_config_manage_package_manager_versions=false")))
 			Expect(buffer.String()).To(ContainLines(
 				fmt.Sprintf("    Running 'pnpm install --prod --ignore-scripts --frozen-lockfile --store-dir %s --reporter=append-only'", filepath.Join(cacheDir, "store")),
 				"      stdout output",
