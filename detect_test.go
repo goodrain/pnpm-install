@@ -44,7 +44,6 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 		Expect(result.Plan).To(Equal(packit.BuildPlan{
 			Provides: []packit.BuildPlanProvision{
 				{Name: pnpminstall.NodeModules},
-				{Name: pnpminstall.Npm},
 			},
 			Requires: []packit.BuildPlanRequirement{
 				{
@@ -53,6 +52,24 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 						Version:       "1.2.3",
 						VersionSource: "package.json",
 						Build:         true,
+					},
+				},
+			},
+			Or: []packit.BuildPlan{
+				{
+					Provides: []packit.BuildPlanProvision{
+						{Name: pnpminstall.NodeModules},
+						{Name: pnpminstall.Npm},
+					},
+					Requires: []packit.BuildPlanRequirement{
+						{
+							Name: pnpminstall.Node,
+							Metadata: pnpminstall.BuildPlanMetadata{
+								Version:       "1.2.3",
+								VersionSource: "package.json",
+								Build:         true,
+							},
+						},
 					},
 				},
 			},
@@ -74,13 +91,28 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 			Expect(result.Plan).To(Equal(packit.BuildPlan{
 				Provides: []packit.BuildPlanProvision{
 					{Name: pnpminstall.NodeModules},
-					{Name: pnpminstall.Npm},
 				},
 				Requires: []packit.BuildPlanRequirement{
 					{
 						Name: pnpminstall.Node,
 						Metadata: pnpminstall.BuildPlanMetadata{
 							Build: true,
+						},
+					},
+				},
+				Or: []packit.BuildPlan{
+					{
+						Provides: []packit.BuildPlanProvision{
+							{Name: pnpminstall.NodeModules},
+							{Name: pnpminstall.Npm},
+						},
+						Requires: []packit.BuildPlanRequirement{
+							{
+								Name: pnpminstall.Node,
+								Metadata: pnpminstall.BuildPlanMetadata{
+									Build: true,
+								},
+							},
 						},
 					},
 				},
@@ -120,7 +152,6 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 			Expect(result.Plan).To(Equal(packit.BuildPlan{
 				Provides: []packit.BuildPlanProvision{
 					{Name: pnpminstall.NodeModules},
-					{Name: pnpminstall.Npm},
 				},
 				Requires: []packit.BuildPlanRequirement{
 					{
@@ -134,6 +165,29 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 						Metadata: pnpminstall.BuildPlanMetadata{
 							Build:  true,
 							Launch: false,
+						},
+					},
+				},
+				Or: []packit.BuildPlan{
+					{
+						Provides: []packit.BuildPlanProvision{
+							{Name: pnpminstall.NodeModules},
+							{Name: pnpminstall.Npm},
+						},
+						Requires: []packit.BuildPlanRequirement{
+							{
+								Name: pnpminstall.Node,
+								Metadata: pnpminstall.BuildPlanMetadata{
+									Build: true,
+								},
+							},
+							{
+								Name: pnpminstall.Cpython,
+								Metadata: pnpminstall.BuildPlanMetadata{
+									Build:  true,
+									Launch: false,
+								},
+							},
 						},
 					},
 				},
@@ -151,7 +205,6 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 			Expect(result.Plan).To(Equal(packit.BuildPlan{
 				Provides: []packit.BuildPlanProvision{
 					{Name: pnpminstall.NodeModules},
-					{Name: pnpminstall.Npm},
 				},
 				Requires: []packit.BuildPlanRequirement{
 					{
@@ -168,6 +221,29 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 						},
 					},
 				},
+				Or: []packit.BuildPlan{
+					{
+						Provides: []packit.BuildPlanProvision{
+							{Name: pnpminstall.NodeModules},
+							{Name: pnpminstall.Npm},
+						},
+						Requires: []packit.BuildPlanRequirement{
+							{
+								Name: pnpminstall.Node,
+								Metadata: pnpminstall.BuildPlanMetadata{
+									Build: true,
+								},
+							},
+							{
+								Name: pnpminstall.Cpython,
+								Metadata: pnpminstall.BuildPlanMetadata{
+									Build:  true,
+									Launch: false,
+								},
+							},
+						},
+					},
+				},
 			}))
 		})
 
@@ -181,13 +257,28 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 			Expect(result.Plan).To(Equal(packit.BuildPlan{
 				Provides: []packit.BuildPlanProvision{
 					{Name: pnpminstall.NodeModules},
-					{Name: pnpminstall.Npm},
 				},
 				Requires: []packit.BuildPlanRequirement{
 					{
 						Name: pnpminstall.Node,
 						Metadata: pnpminstall.BuildPlanMetadata{
 							Build: true,
+						},
+					},
+				},
+				Or: []packit.BuildPlan{
+					{
+						Provides: []packit.BuildPlanProvision{
+							{Name: pnpminstall.NodeModules},
+							{Name: pnpminstall.Npm},
+						},
+						Requires: []packit.BuildPlanRequirement{
+							{
+								Name: pnpminstall.Node,
+								Metadata: pnpminstall.BuildPlanMetadata{
+									Build: true,
+								},
+							},
 						},
 					},
 				},
@@ -204,13 +295,28 @@ func testDetect(t *testing.T, context spec.G, it spec.S) {
 			Expect(result.Plan).To(Equal(packit.BuildPlan{
 				Provides: []packit.BuildPlanProvision{
 					{Name: pnpminstall.NodeModules},
-					{Name: pnpminstall.Npm},
 				},
 				Requires: []packit.BuildPlanRequirement{
 					{
 						Name: pnpminstall.Node,
 						Metadata: pnpminstall.BuildPlanMetadata{
 							Build: true,
+						},
+					},
+				},
+				Or: []packit.BuildPlan{
+					{
+						Provides: []packit.BuildPlanProvision{
+							{Name: pnpminstall.NodeModules},
+							{Name: pnpminstall.Npm},
+						},
+						Requires: []packit.BuildPlanRequirement{
+							{
+								Name: pnpminstall.Node,
+								Metadata: pnpminstall.BuildPlanMetadata{
+									Build: true,
+								},
+							},
 						},
 					},
 				},
